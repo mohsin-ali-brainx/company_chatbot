@@ -6,6 +6,7 @@ import { toKnowledgeDocument } from '@/lib/documents/serialize';
 import { validateDocumentFile } from '@/lib/documents/validation';
 import { jsonError, jsonSuccess } from '@/lib/api-response';
 import type { ChunkingConfig } from '@/lib/validation/auth';
+import { ensureRealVectorStore } from '@/lib/vector-store';
 import { CompanyModel, KnowledgeDocumentModel, defaultChunkingConfig } from '@/models';
 
 export async function GET() {
@@ -69,8 +70,10 @@ export async function POST(request: Request) {
       status: 'pending',
     });
 
+    const vectorStoreId = await ensureRealVectorStore(company);
+
     const ingestion = await ingestDocumentToVectorStore({
-      vectorStoreId: company.openaiVectorStoreId,
+      vectorStoreId,
       file,
       chunkingConfig,
     });

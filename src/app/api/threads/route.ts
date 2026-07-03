@@ -13,7 +13,12 @@ export async function GET() {
     const session = await requireApiAuth();
     await connectDB();
 
-    const threads = await ThreadModel.find({ companyId: session.companyId })
+    // Exclude widget conversations. Uses $ne:'widget' (not ==='dashboard') so that
+    // pre-existing threads created before the `source` field existed still appear.
+    const threads = await ThreadModel.find({
+      companyId: session.companyId,
+      source: { $ne: 'widget' },
+    })
       .sort({ updatedAt: -1 })
       .limit(100);
 

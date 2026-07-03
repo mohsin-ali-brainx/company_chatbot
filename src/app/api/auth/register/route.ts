@@ -5,6 +5,7 @@ import { toAuthResponse } from '@/lib/auth/serialize';
 import { setAuthCookie } from '@/lib/auth/session';
 import { signToken } from '@/lib/jwt';
 import { createCompanyVectorStore } from '@/lib/vector-store';
+import { generateEmbedKey } from '@/lib/widget/embed';
 import { jsonError, jsonSuccess, parseBody } from '@/lib/api-response';
 import { registerSchema } from '@/lib/validation/auth';
 import { CompanyModel, UserModel } from '@/models';
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     const company = await CompanyModel.create({
       name: companyName,
       openaiVectorStoreId,
+      embedKey: generateEmbedKey(),
     });
 
     const passwordHash = await hashPassword(password);

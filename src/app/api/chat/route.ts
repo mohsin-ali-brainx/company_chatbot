@@ -10,6 +10,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { buildThreadTitle } from '@/lib/threads/serialize';
 import { jsonError, parseBody } from '@/lib/api-response';
 import { chatRequestSchema } from '@/lib/validation/chat';
+import { ensureRealVectorStore } from '@/lib/vector-store';
 import { CompanyModel, MessageModel, ThreadModel } from '@/models';
 import {
   emitMessageCreated,
@@ -87,6 +88,8 @@ export async function POST(request: Request) {
       .sort({ createdAt: 1 })
       .limit(50);
 
+    const vectorStoreId = await ensureRealVectorStore(company);
+
     const stream = createSseStream(async (emit) => {
       let assistantText = '';
       let promptTokens = 0;
@@ -96,7 +99,7 @@ export async function POST(request: Request) {
         systemPrompt: company.botConfig?.systemPrompt ?? 'You are a helpful assistant.',
         model: company.botConfig?.model ?? 'gpt-4.1-mini',
         temperature: company.botConfig?.temperature ?? 0.2,
-        vectorStoreId: company.openaiVectorStoreId,
+        vectorStoreId,
         messages: history.map((message) => ({
           role: message.role,
           content: message.content,

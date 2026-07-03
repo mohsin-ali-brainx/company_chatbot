@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { botConfigSchema, chunkingConfigSchema } from './auth';
+import { botConfigSchema, chunkingConfigSchema, widgetConfigSchema } from './auth';
 
 export const BOT_MODEL_OPTIONS = [
   'gpt-4.1-mini',
@@ -15,6 +15,7 @@ export const updateCompanyConfigSchema = z
     botConfig: botConfigSchema.extend({
       model: z.enum(BOT_MODEL_OPTIONS),
     }),
+    widgetConfig: widgetConfigSchema,
   })
   .refine(
     (data) =>

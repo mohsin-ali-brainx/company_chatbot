@@ -8,6 +8,7 @@ const messageSchema = new Schema(
     content: { type: String, required: true },
     promptTokens: { type: Number, default: 0 },
     completionTokens: { type: Number, default: 0 },
+    source: { type: String, enum: ['dashboard', 'widget'], default: 'dashboard' },
   },
   { timestamps: true }
 );

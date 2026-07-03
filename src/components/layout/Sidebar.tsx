@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 const navItems = [
   { href: '/chat', label: 'Chat', icon: '💬' },
   { href: '/documents', label: 'Documents', icon: '📄' },
+  { href: '/analytics', label: 'Analytics', icon: '📊' },
   { href: '/settings', label: 'Settings', icon: '⚙️' },
   { href: '/design-system', label: 'Design System', icon: '🎨' },
 ];

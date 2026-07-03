@@ -1,4 +1,4 @@
-import type { BotConfig, ChunkingConfig } from '@/lib/validation/auth';
+import type { BotConfig, ChunkingConfig, WidgetConfig } from '@/lib/validation/auth';
 
 export type DocumentStatus = 'pending' | 'ready' | 'failed';
 export type MessageRole = 'user' | 'assistant';
@@ -89,12 +89,29 @@ export type ChatStreamEvent = ChatStreamTokenEvent | ChatStreamDoneEvent | ChatS
 export interface CompanyConfigResponse {
   companyName: string;
   email: string;
+  embedKey: string;
   chunkingConfig: ChunkingConfig;
   botConfig: BotConfig;
+  widgetConfig: WidgetConfig;
 }
 
 export interface ApiError {
   error: string;
+}
+
+export interface WidgetAnalyticsDailyPoint {
+  date: string;
+  conversations: number;
+}
+
+export interface WidgetAnalyticsResponse {
+  rangeDays: number;
+  totalConversationsAllTime: number;
+  conversations: number;
+  messages: number;
+  avgMessagesPerConversation: number;
+  totalTokens: number;
+  daily: WidgetAnalyticsDailyPoint[];
 }
 
 export interface HealthResponse {

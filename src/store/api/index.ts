@@ -25,3 +25,4 @@ export {
   useGetThreadsQuery,
   useUpdateThreadMutation,
 } from './threadsApi';
+export { analyticsApi, useGetWidgetAnalyticsQuery } from './analyticsApi';

@@ -2,6 +2,7 @@ import { AuthError } from '@/lib/auth/errors';
 import { requireApiAuth } from '@/lib/auth/api';
 import { toCompanyConfigResponse } from '@/lib/company/serialize';
 import { connectDB } from '@/lib/db';
+import { ensureEmbedKey } from '@/lib/widget/embed';
 import { jsonError, jsonSuccess, parseBody } from '@/lib/api-response';
 import { updateCompanyConfigSchema } from '@/lib/validation/company';
 import { CompanyModel, UserModel } from '@/models';
@@ -20,6 +21,9 @@ export async function GET() {
     if (!company || !user || user.companyId.toString() !== session.companyId) {
       return jsonError('Company not found', 404);
     }
+
+    // Backfill an embed key for companies created before the widget feature.
+    await ensureEmbedKey(company);
 
     return jsonSuccess(toCompanyConfigResponse(company, user));
   } catch (error) {
@@ -51,11 +55,15 @@ export async function PUT(request: Request) {
       return jsonError('Company not found', 404);
     }
 
+    await ensureEmbedKey(company);
+
     company.name = parsed.companyName;
     company.chunkingConfig = parsed.chunkingConfig;
     company.botConfig = parsed.botConfig;
+    company.widgetConfig = parsed.widgetConfig;
     company.markModified('chunkingConfig');
     company.markModified('botConfig');
+    company.markModified('widgetConfig');
     await company.save();
 
     return jsonSuccess(toCompanyConfigResponse(company, user));

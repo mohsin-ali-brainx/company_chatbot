@@ -29,5 +29,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|socket.io).*)'],
+  // `embed` (public widget page) and `widget.js` (loader script) must stay public —
+  // they are consumed anonymously from third-party sites, never behind the auth gate.
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|socket.io|embed|widget.js).*)'],
 };

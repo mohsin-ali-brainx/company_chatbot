@@ -1,14 +1,10 @@
 // Preset fonts are bundled via @fontsource (replaces next/font/google) — self-hosted,
-// no customer-supplied font URLs. The CSS imports make the families available; the
-// helpers below apply them via font-family inline styles.
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/roboto/400.css';
-import '@fontsource/roboto/500.css';
-import '@fontsource/roboto/700.css';
+// no customer-supplied font URLs. Each family's CSS is only imported when a tenant
+// actually selects it, so embeds that stick with 'system'/'georgia' don't ship
+// ~1.9MB of unused Inter/Roboto weight files.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/constants';
+import { consumeSseStream } from '@/lib/sse';
 import type { ChatStreamEvent } from '@/types';
 
 type WidgetMessage = {
@@ -22,8 +18,16 @@ type WidgetFontFamily = 'system' | 'inter' | 'roboto' | 'georgia';
 type WidgetFontSize = 'sm' | 'md' | 'lg';
 type WidgetBorderRadius = 'rounded' | 'square';
 
-function fontFamilyClassName(_fontFamily: WidgetFontFamily): string {
-  return '';
+function loadFontFamily(fontFamily: WidgetFontFamily): void {
+  if (fontFamily === 'inter') {
+    void import('@fontsource/inter/400.css');
+    void import('@fontsource/inter/500.css');
+    void import('@fontsource/inter/600.css');
+  } else if (fontFamily === 'roboto') {
+    void import('@fontsource/roboto/400.css');
+    void import('@fontsource/roboto/500.css');
+    void import('@fontsource/roboto/700.css');
+  }
 }
 
 function fontFamilyInlineStyle(fontFamily: WidgetFontFamily): React.CSSProperties {
@@ -120,6 +124,11 @@ export function WidgetChat({
   const sizes = FONT_SIZE_PX[fontSize];
   const radius = RADIUS_CLASSES[borderRadius];
 
+  // Only fetch the font CSS for the family actually in use.
+  useEffect(() => {
+    loadFontFamily(fontFamily);
+  }, [fontFamily]);
+
   // Preview mode (Settings page): seed a sample exchange, no network / storage.
   useEffect(() => {
     if (!previewMode) return;
@@ -176,8 +185,11 @@ export function WidgetChat({
   }, [embedKey, previewMode]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, streaming]);
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: isStreaming ? 'auto' : 'smooth',
+    });
+  }, [messages, streaming, isStreaming]);
 
   const nextId = useCallback(() => {
     idCounter.current += 1;
@@ -223,31 +235,15 @@ export function WidgetChat({
           throw new Error(payload?.error ?? 'Unable to send message');
         }
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split('\n\n');
-          buffer = parts.pop() ?? '';
-
-          for (const part of parts) {
-            const line = part.trim();
-            if (!line.startsWith('data: ')) continue;
-            const event = JSON.parse(line.slice(6)) as ChatStreamEvent;
-            if (event.type === 'token') {
-              assistantText += event.content;
-              setStreaming(assistantText);
-            }
-            if (event.type === 'error') {
-              throw new Error(event.message);
-            }
+        await consumeSseStream<ChatStreamEvent>(response.body, (event) => {
+          if (event.type === 'token') {
+            assistantText += event.content;
+            setStreaming(assistantText);
           }
-        }
+          if (event.type === 'error') {
+            throw new Error(event.message);
+          }
+        });
 
         setMessages((current) => [
           ...current,
@@ -267,7 +263,7 @@ export function WidgetChat({
 
   return (
     <div
-      className={`flex h-full flex-col ${fontFamilyClassName(fontFamily)}`}
+      className="flex h-full flex-col"
       style={{ backgroundColor: tokens.surface, ...fontFamilyInlineStyle(fontFamily) }}
     >
       {/* Header */}
@@ -277,7 +273,6 @@ export function WidgetChat({
           style={{ backgroundColor: primaryColor }}
         >
           {avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={avatarUrl}
               alt={botName}
@@ -371,6 +366,7 @@ export function WidgetChat({
       >
         <div className="flex items-end gap-2">
           <textarea
+            aria-label="Message"
             value={input}
             onChange={(event) => setInput(event.target.value.slice(0, MAX_CHAT_MESSAGE_LENGTH))}
             onKeyDown={(event) => {

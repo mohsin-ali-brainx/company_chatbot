@@ -1,15 +1,33 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { HydratedDocument, Model } from 'mongoose';
-import { COMPANY_MODEL, type CompanyDocument } from '../database/schemas/company.schema';
-import { MESSAGE_MODEL, type MessageDocument } from '../database/schemas/message.schema';
-import { THREAD_MODEL, type ThreadDocument } from '../database/schemas/thread.schema';
+import type { Env } from '../config/env.validation';
+import {
+  COMPANY_MODEL,
+  type CompanyDocument,
+} from '../database/schemas/company.schema';
+import {
+  MESSAGE_MODEL,
+  type MessageDocument,
+} from '../database/schemas/message.schema';
+import {
+  THREAD_MODEL,
+  type ThreadDocument,
+} from '../database/schemas/thread.schema';
 import { companyResourceFilter } from '../common/scope/company-scope.util';
 import { VectorStoreService } from '../openai/vector-store.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { buildThreadTitle } from '../threads/thread.serializer';
 import { ChatStreamService } from './chat-stream.service';
 import type { ChatStreamEvent } from '../common/types/dto';
+
+const GENERIC_CHAT_ERROR_MESSAGE = 'Chat failed. Please try again.';
 
 interface PreparedTurn {
   company: HydratedDocument<CompanyDocument>;
@@ -20,18 +38,27 @@ interface PreparedTurn {
 
 @Injectable()
 export class ChatService {
+  private readonly logger = new Logger(ChatService.name);
+
   constructor(
-    @InjectModel(COMPANY_MODEL) private readonly companyModel: Model<CompanyDocument>,
-    @InjectModel(THREAD_MODEL) private readonly threadModel: Model<ThreadDocument>,
-    @InjectModel(MESSAGE_MODEL) private readonly messageModel: Model<MessageDocument>,
+    @InjectModel(COMPANY_MODEL)
+    private readonly companyModel: Model<CompanyDocument>,
+    @InjectModel(THREAD_MODEL)
+    private readonly threadModel: Model<ThreadDocument>,
+    @InjectModel(MESSAGE_MODEL)
+    private readonly messageModel: Model<MessageDocument>,
     private readonly vectorStore: VectorStoreService,
     private readonly stream: ChatStreamService,
     private readonly realtime: RealtimeService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   // Everything that must happen BEFORE headers flush: validate, persist the user
   // message, update the thread, load history, ensure a real vector store.
-  async prepareUserTurn(companyId: string, input: { threadId: string; message: string }): Promise<PreparedTurn> {
+  async prepareUserTurn(
+    companyId: string,
+    input: { threadId: string; message: string },
+  ): Promise<PreparedTurn> {
     const filter = companyResourceFilter(companyId, input.threadId);
     if (!filter) {
       throw new BadRequestException('Invalid thread id');
@@ -54,7 +81,11 @@ export class ChatService {
       role: 'user',
       content: input.message,
     });
-    this.realtime.emitMessageCreated(companyId, thread._id.toString(), userMessage._id.toString());
+    this.realtime.emitMessageCreated(
+      companyId,
+      thread._id.toString(),
+      userMessage._id.toString(),
+    );
 
     if (thread.title === 'New chat') {
       thread.title = buildThreadTitle(input.message);
@@ -65,10 +96,13 @@ export class ChatService {
       await thread.save();
     }
 
+    // Fetch the most recent 50 turns, then reverse to chronological order —
+    // sorting ascending + limit would return the OLDEST 50 and lose recent context.
     const history = await this.messageModel
       .find({ companyId, threadId: thread._id })
-      .sort({ createdAt: 1 })
+      .sort({ createdAt: -1 })
       .limit(50);
+    history.reverse();
 
     const vectorStoreId = await this.vectorStore.ensureRealVectorStore(company);
 
@@ -96,7 +130,8 @@ export class ChatService {
     try {
       for await (const chunk of this.stream.run(
         {
-          systemPrompt: company.botConfig?.systemPrompt ?? 'You are a helpful assistant.',
+          systemPrompt:
+            company.botConfig?.systemPrompt ?? 'You are a helpful assistant.',
           model: company.botConfig?.model ?? 'gpt-4.1-mini',
           temperature: company.botConfig?.temperature ?? 0.2,
           vectorStoreId,
@@ -116,7 +151,14 @@ export class ChatService {
     } catch (error) {
       // Client disconnect aborts the stream; skip persistence and surface an error.
       if (signal.aborted) return;
-      yield { type: 'error', message: error instanceof Error ? error.message : 'Chat failed' };
+      const detail = error instanceof Error ? error.message : 'Chat failed';
+      this.logger.error(`Chat stream error: ${detail}`);
+      // Never leak raw OpenAI/Mongo error text into the SSE error event in prod.
+      const message =
+        this.config.get('NODE_ENV', { infer: true }) === 'production'
+          ? GENERIC_CHAT_ERROR_MESSAGE
+          : detail;
+      yield { type: 'error', message };
       return;
     }
 
@@ -138,7 +180,11 @@ export class ChatService {
       usage: { promptTokens, completionTokens },
     };
 
-    this.realtime.emitMessageCreated(companyId, thread._id.toString(), assistantMessage._id.toString());
+    this.realtime.emitMessageCreated(
+      companyId,
+      thread._id.toString(),
+      assistantMessage._id.toString(),
+    );
     this.realtime.emitThreadUpdated(companyId, thread._id.toString());
   }
 }

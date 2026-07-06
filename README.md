@@ -9,7 +9,8 @@ company-chatbot-ai/
 ├── company-chatbot-frontend/   Vite + React SPA (dashboard) + embeddable widget bundle
 ├── MIGRATION-PLAN.md           The approved phased migration plan
 ├── MIGRATION-CONTEXT.md        What was built, decisions, verification, remaining work
-└── GIT-WORKFLOW.md             Git command reference (branches, PRs, conflicts, undo)
+├── GIT-WORKFLOW.md             Git command reference (branches, PRs, conflicts, undo)
+└── CODE-IMPROVEMENTS.md        Best-practices audit + prioritized fixes for both apps
 ```
 
 The two apps are **independent** (own `package.json`, own deploy). This parent
@@ -66,3 +67,5 @@ backend, browser walkthrough + widget test for the frontend).
   each phase delivered, how it was verified, known limitations, and remaining cutover steps.
 - **[GIT-WORKFLOW.md](./GIT-WORKFLOW.md)** — git cheat-sheet: first-time setup, branching,
   keeping branches current, merging/PRs, resolving merge conflicts, stashing, and undoing.
+- **[CODE-IMPROVEMENTS.md](./CODE-IMPROVEMENTS.md)** — best-practices audit of both apps:
+  prioritized (High/Medium/Low) findings with file references and a recommended order of work.

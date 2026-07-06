@@ -1,9 +1,10 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button, Card, CardHeader, Input, Skeleton, SkeletonText, Textarea, Toast } from '@/components/ui';
 import { WidgetChat } from '@/components/widget/WidgetChat';
 import { SOCKET_URL } from '@/config/env';
 import { getApiErrorMessage } from '@/lib/get-api-error';
-import { BOT_MODEL_OPTIONS } from '@/lib/validation/company';
+import { BOT_MODEL_OPTIONS, updateCompanyConfigSchema } from '@/lib/validation/company';
 import { WIDGET_FONT_OPTIONS } from '@/lib/validation/auth';
 import type { UpdateCompanyConfigInput } from '@/lib/validation/company';
 import { useGetCompanyConfigQuery, useUpdateCompanyConfigMutation } from '@/store/api';
@@ -37,6 +38,14 @@ const defaultFormState: UpdateCompanyConfigInput = {
     hideHeader: false,
   },
 };
+
+// Number(event.target.value) on a cleared/invalid numeric input is NaN, which
+// then silently propagates into form state (and would fail the schema on
+// submit with a confusing message). Fall back to the previous value instead.
+function parseNumberInput(rawValue: string, fallback: number): number {
+  const parsed = Number(rawValue);
+  return Number.isNaN(parsed) ? fallback : parsed;
+}
 
 const FONT_FAMILY_LABELS: Record<string, string> = {
   system: 'System default',
@@ -95,8 +104,14 @@ export function SettingsForm() {
     setError('');
     setSuccess('');
 
+    const result = updateCompanyConfigSchema.safeParse(form);
+    if (!result.success) {
+      setError(result.error.issues[0]?.message ?? 'Please fix the highlighted fields');
+      return;
+    }
+
     try {
-      await updateCompanyConfig(form).unwrap();
+      await updateCompanyConfig(result.data).unwrap();
       setSuccess('Settings saved successfully');
     } catch (err) {
       setError(getApiErrorMessage(err, 'Unable to save settings'));
@@ -209,7 +224,10 @@ export function SettingsForm() {
                   ...current,
                   chunkingConfig: {
                     ...current.chunkingConfig,
-                    maxChunkSizeTokens: Number(event.target.value),
+                    maxChunkSizeTokens: parseNumberInput(
+                      event.target.value,
+                      current.chunkingConfig.maxChunkSizeTokens
+                    ),
                   },
                 }))
               }
@@ -224,7 +242,10 @@ export function SettingsForm() {
                   ...current,
                   chunkingConfig: {
                     ...current.chunkingConfig,
-                    chunkOverlapTokens: Number(event.target.value),
+                    chunkOverlapTokens: parseNumberInput(
+                      event.target.value,
+                      current.chunkingConfig.chunkOverlapTokens
+                    ),
                   },
                 }))
               }
@@ -296,7 +317,7 @@ export function SettingsForm() {
                     ...current,
                     botConfig: {
                       ...current.botConfig,
-                      temperature: Number(event.target.value),
+                      temperature: parseNumberInput(event.target.value, current.botConfig.temperature),
                     },
                   }))
                 }
@@ -557,7 +578,7 @@ export function SettingsForm() {
                   ...current,
                   widgetConfig: {
                     ...current.widgetConfig,
-                    panelWidth: Number(event.target.value),
+                    panelWidth: parseNumberInput(event.target.value, current.widgetConfig.panelWidth),
                   },
                 }))
               }
@@ -573,7 +594,7 @@ export function SettingsForm() {
                   ...current,
                   widgetConfig: {
                     ...current.widgetConfig,
-                    panelHeight: Number(event.target.value),
+                    panelHeight: parseNumberInput(event.target.value, current.widgetConfig.panelHeight),
                   },
                 }))
               }

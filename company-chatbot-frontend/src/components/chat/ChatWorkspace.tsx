@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toast, Skeleton } from '@/components/ui';
 import { useChatStream } from '@/hooks/useChatStream';
@@ -58,16 +56,25 @@ export function ChatWorkspace() {
     }
   }, []);
 
+  // F3: refetchThreads/refetchThread are stable RTK Query function identities,
+  // but they still get re-captured on every render. Wrap them in useCallback
+  // with an empty dep array so useCompanyRealtime's effect doesn't see a new
+  // callback identity on every streamed token (which was causing socket
+  // disconnect/reconnect storms during streaming).
+  const handleThreadsChange = useCallback(() => {
+    void refetchThreads();
+  }, [refetchThreads]);
+
+  const handleThreadMessagesChange = useCallback(() => {
+    void refetchThread();
+  }, [refetchThread]);
+
   const { onlineCount, isRemoteTyping, emitTyping, clearTyping } = useCompanyRealtime({
     companyId,
     activeThreadId,
     isStreaming,
-    onThreadsChange: () => {
-      void refetchThreads();
-    },
-    onThreadMessagesChange: () => {
-      void refetchThread();
-    },
+    onThreadsChange: handleThreadsChange,
+    onThreadMessagesChange: handleThreadMessagesChange,
     onThreadDeleted: handleThreadDeleted,
   });
 
@@ -86,8 +93,10 @@ export function ChatWorkspace() {
   }, [threadData?.messages, activeThreadId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [localMessages, streamingContent]);
+    // Smooth-scroll fights itself when re-triggered on every streamed token;
+    // fall back to an instant scroll while actively streaming.
+    bottomRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+  }, [localMessages, streamingContent, isStreaming]);
 
   async function handleCreateThread() {
     setError('');

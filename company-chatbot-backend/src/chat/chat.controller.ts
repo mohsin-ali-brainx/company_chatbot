@@ -4,8 +4,14 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RateLimitService } from '../ratelimit/rate-limit.service';
-import { CHAT_RATE_LIMIT_MAX, CHAT_RATE_LIMIT_WINDOW_MS } from '../shared/constants';
-import { chatRequestSchema, type ChatRequestInput } from '../validation/chat.schema';
+import {
+  CHAT_RATE_LIMIT_MAX,
+  CHAT_RATE_LIMIT_WINDOW_MS,
+} from '../shared/constants';
+import {
+  chatRequestSchema,
+  type ChatRequestInput,
+} from '../validation/chat.schema';
 import type { JwtPayload } from '../common/types/jwt-payload';
 import { ChatService } from './chat.service';
 import { writeSseEvent, writeSseHeaders } from './sse.util';
@@ -34,10 +40,10 @@ export class ChatController {
     );
     if (!rl.allowed) {
       const retryAfter = Math.ceil((rl.resetAt - Date.now()) / 1000);
-      res
-        .status(429)
-        .setHeader('Retry-After', String(retryAfter));
-      res.json({ error: 'Too many messages. Please wait before sending again.' });
+      res.status(429).setHeader('Retry-After', String(retryAfter));
+      res.json({
+        error: 'Too many messages. Please wait before sending again.',
+      });
       return;
     }
 
@@ -49,9 +55,18 @@ export class ChatController {
     req.on('close', () => ac.abort());
 
     writeSseHeaders(res);
-    for await (const event of this.chat.generate(user.companyId, prepared, ac.signal)) {
-      writeSseEvent(res, event);
+    try {
+      for await (const event of this.chat.generate(
+        user.companyId,
+        prepared,
+        ac.signal,
+      )) {
+        writeSseEvent(res, event);
+      }
+    } finally {
+      // Guarantees res.end() runs (and the 'close' listener above stops mattering)
+      // even if writeSseEvent/generate throws mid-stream.
+      res.end();
     }
-    res.end();
   }
 }

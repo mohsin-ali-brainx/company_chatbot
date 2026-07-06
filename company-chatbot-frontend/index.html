@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      X1/F1: compensating control for the localStorage JWT model. Allows the
+      configured API/socket origin plus localhost dev origins (http/https/ws/wss,
+      any port) so VITE_API_URL / VITE_SOCKET_URL keep working across envs.
+      style-src allows 'unsafe-inline' because tenant primaryColor/theme values
+      are applied via inline styles (Settings preview, WidgetChat).
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' http://localhost:* https://localhost:* ws://localhost:* wss://localhost:*; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
+    />
     <title>Company Chatbot</title>
   </head>
   <body>

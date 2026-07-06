@@ -15,13 +15,12 @@ import {
 import { writeSseEvent, writeSseHeaders } from '../chat/sse.util';
 import { PublicChatService } from './public-chat.service';
 
+// req.ip is derived by Express from the socket address, only trusting
+// X-Forwarded-For up to the hop count/subnets configured via `trust proxy`
+// (see main.ts) — unlike reading the header directly, a client can't spoof a
+// fresh IP per-request to bypass the rate limiter.
 function getClientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0]?.trim() || 'unknown';
-  }
-  const realIp = req.headers['x-real-ip'];
-  return (typeof realIp === 'string' ? realIp : req.ip) ?? 'unknown';
+  return req.ip ?? 'unknown';
 }
 
 // Anonymous widget chat. Called same-origin from our /embed iframe, so no CORS
@@ -34,13 +33,17 @@ export class PublicChatController {
   ) {}
 
   @Get()
-  history(@Query(new ZodValidationPipe(publicChatHistorySchema)) query: PublicChatHistoryInput) {
+  history(
+    @Query(new ZodValidationPipe(publicChatHistorySchema))
+    query: PublicChatHistoryInput,
+  ) {
     return this.publicChat.getHistory(query);
   }
 
   @Post()
   async send(
-    @Body(new ZodValidationPipe(publicChatRequestSchema)) body: PublicChatRequestInput,
+    @Body(new ZodValidationPipe(publicChatRequestSchema))
+    body: PublicChatRequestInput,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
@@ -53,7 +56,9 @@ export class PublicChatController {
     if (!rl.allowed) {
       const retryAfter = Math.ceil((rl.resetAt - Date.now()) / 1000);
       res.status(429).setHeader('Retry-After', String(retryAfter));
-      res.json({ error: 'Too many messages. Please wait a moment before sending again.' });
+      res.json({
+        error: 'Too many messages. Please wait a moment before sending again.',
+      });
       return;
     }
 
@@ -64,9 +69,12 @@ export class PublicChatController {
     req.on('close', () => ac.abort());
 
     writeSseHeaders(res, { 'X-Thread-Id': prepared.threadId });
-    for await (const event of this.publicChat.generate(prepared, ac.signal)) {
-      writeSseEvent(res, event);
+    try {
+      for await (const event of this.publicChat.generate(prepared, ac.signal)) {
+        writeSseEvent(res, event);
+      }
+    } finally {
+      res.end();
     }
-    res.end();
   }
 }

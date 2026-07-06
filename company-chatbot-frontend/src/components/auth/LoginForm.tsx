@@ -1,7 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button, Input, Toast } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/get-api-error';
+import { loginSchema } from '@/lib/validation/auth';
 import { useLoginMutation } from '@/store/api';
 import { AuthMarketingPanel } from './AuthMarketingPanel';
 
@@ -11,13 +13,22 @@ export function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    setFieldErrors({});
+
+    const result = loginSchema.safeParse({ email, password });
+    if (!result.success) {
+      const errors = result.error.flatten().fieldErrors;
+      setFieldErrors({ email: errors.email?.[0], password: errors.password?.[0] });
+      return;
+    }
 
     try {
-      await login({ email, password }).unwrap();
+      await login(result.data).unwrap();
       navigate('/chat');
     } catch (err) {
       setError(getApiErrorMessage(err, 'Invalid email or password'));
@@ -49,6 +60,7 @@ export function LoginForm() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@company.com"
+              error={fieldErrors.email}
               required
             />
             <div>
@@ -66,6 +78,7 @@ export function LoginForm() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                error={fieldErrors.password}
                 required
               />
             </div>

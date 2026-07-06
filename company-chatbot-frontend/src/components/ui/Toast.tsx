@@ -17,6 +17,10 @@ export function Toast({
   variant?: ToastVariant;
   className?: string;
 }) {
+  // Errors need assertive announcement (role="alert") so screen readers
+  // interrupt for them; success/info remain polite ("status").
+  const role = variant === 'error' ? 'alert' : 'status';
+
   return (
     <div
       className={cn(
@@ -24,7 +28,7 @@ export function Toast({
         variantClasses[variant],
         className
       )}
-      role="status"
+      role={role}
     >
       {message}
     </div>

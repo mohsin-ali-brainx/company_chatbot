@@ -11,11 +11,15 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { COMPANY_MODEL, type CompanyDocument } from '../database/schemas/company.schema';
+import {
+  COMPANY_MODEL,
+  type CompanyDocument,
+} from '../database/schemas/company.schema';
 import { USER_MODEL, type UserDocument } from '../database/schemas/user.schema';
 import {
   getDatabaseErrorMessage,
   isDatabaseConnectionError,
+  isDuplicateKeyError,
 } from '../database/db-error.util';
 import { VectorStoreService } from '../openai/vector-store.service';
 import { generateEmbedKey } from '../widget/embed.util';
@@ -30,7 +34,8 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
-    @InjectModel(COMPANY_MODEL) private readonly companyModel: Model<CompanyDocument>,
+    @InjectModel(COMPANY_MODEL)
+    private readonly companyModel: Model<CompanyDocument>,
     @InjectModel(USER_MODEL) private readonly userModel: Model<UserDocument>,
     private readonly jwt: JwtService,
     private readonly vectorStore: VectorStoreService,
@@ -51,10 +56,13 @@ export class AuthService {
     try {
       const existing = await this.userModel.findOne({ email });
       if (existing) {
-        throw new ConflictException('An account with this email already exists');
+        throw new ConflictException(
+          'An account with this email already exists',
+        );
       }
 
-      const openaiVectorStoreId = await this.vectorStore.createCompanyVectorStore(companyName);
+      const openaiVectorStoreId =
+        await this.vectorStore.createCompanyVectorStore(companyName);
       const company = await this.companyModel.create({
         name: companyName,
         openaiVectorStoreId,
@@ -62,9 +70,28 @@ export class AuthService {
       });
 
       const passwordHash = await this.password.hash(password);
-      const user = await this.userModel.create({ companyId: company._id, email, passwordHash });
+      let user: UserDocument;
+      try {
+        user = await this.userModel.create({
+          companyId: company._id,
+          email,
+          passwordHash,
+        });
+      } catch (createError) {
+        // The findOne-then-create above is a TOCTOU; a concurrent register with
+        // the same email can still race past it and hit the unique index.
+        if (isDuplicateKeyError(createError)) {
+          throw new ConflictException(
+            'An account with this email already exists',
+          );
+        }
+        throw createError;
+      }
 
-      return { token: this.sign(user, company), ...toAuthResponse(user, company) };
+      return {
+        token: this.sign(user, company),
+        ...toAuthResponse(user, company),
+      };
     } catch (error) {
       throw this.mapError(error, 'Register', 'Unable to create account');
     }
@@ -85,7 +112,10 @@ export class AuthService {
       if (!company) {
         throw new NotFoundException('Company not found for this account');
       }
-      return { token: this.sign(user, company), ...toAuthResponse(user, company) };
+      return {
+        token: this.sign(user, company),
+        ...toAuthResponse(user, company),
+      };
     } catch (error) {
       throw this.mapError(error, 'Login', 'Unable to log in');
     }
@@ -108,11 +138,17 @@ export class AuthService {
   }
 
   // Let explicit HTTP errors through; map a down DB to 503; everything else 500.
-  private mapError(error: unknown, context: string, fallback: string): HttpException {
+  private mapError(
+    error: unknown,
+    context: string,
+    fallback: string,
+  ): HttpException {
     if (error instanceof HttpException) {
       return error;
     }
-    this.logger.error(`${context} error: ${error instanceof Error ? error.message : error}`);
+    this.logger.error(
+      `${context} error: ${error instanceof Error ? error.message : String(error)}`,
+    );
     if (isDatabaseConnectionError(error)) {
       return new ServiceUnavailableException(getDatabaseErrorMessage());
     }

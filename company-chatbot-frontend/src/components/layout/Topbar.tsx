@@ -17,8 +17,14 @@ export function Topbar({
   const companyName = data?.company.name ?? 'Workspace';
 
   async function handleLogout() {
-    await logout().unwrap();
-    navigate('/login');
+    // Token is cleared client-side regardless of server response; a rejected
+    // logout call must not skip navigate(), or the user is stranded on a
+    // tokenless but still-rendered page.
+    try {
+      await logout().unwrap();
+    } finally {
+      navigate('/login');
+    }
   }
 
   return (

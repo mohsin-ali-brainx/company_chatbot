@@ -22,8 +22,24 @@ interface SocketData {
   companyId?: string;
 }
 
-// origin:true reflects the requesting origin; tightened to SPA_ORIGIN in Phase 9.
-@WebSocketGateway({ path: '/socket.io', cors: { origin: true, credentials: false } })
+// Only the dashboard SPA opens a socket (the widget has no realtime feature),
+// so CORS is scoped to SPA_ORIGIN rather than reflecting any origin. The origin
+// check is a function (evaluated per-connection, reading process.env at call
+// time) rather than a static decorator-time value, since this decorator runs
+// during module import — before @nestjs/config has loaded .env into process.env.
+@WebSocketGateway({
+  path: '/socket.io',
+  cors: {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      const spaOrigin = process.env.SPA_ORIGIN || 'http://localhost:5173';
+      callback(null, !origin || origin === spaOrigin);
+    },
+    credentials: false,
+  },
+})
 export class ChatGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
@@ -86,7 +102,9 @@ export class ChatGateway
   onTypingStart(socket: Socket, @MessageBody() body: { threadId: string }) {
     const { companyId } = socket.data as SocketData;
     if (companyId && body?.threadId) {
-      socket.to(companyRoom(companyId)).emit('typing-start', { threadId: body.threadId });
+      socket
+        .to(companyRoom(companyId))
+        .emit('typing-start', { threadId: body.threadId });
     }
   }
 
@@ -94,7 +112,9 @@ export class ChatGateway
   onTypingStop(socket: Socket, @MessageBody() body: { threadId: string }) {
     const { companyId } = socket.data as SocketData;
     if (companyId && body?.threadId) {
-      socket.to(companyRoom(companyId)).emit('typing-stop', { threadId: body.threadId });
+      socket
+        .to(companyRoom(companyId))
+        .emit('typing-stop', { threadId: body.threadId });
     }
   }
 }

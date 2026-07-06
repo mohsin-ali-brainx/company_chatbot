@@ -40,6 +40,7 @@ export function Button({
         className
       )}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       {...props}
     >
       {isLoading ? 'Loading...' : children}

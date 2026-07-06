@@ -1,5 +1,3 @@
-'use client';
-
 import { Card, CardHeader, Skeleton, SkeletonText } from '@/components/ui';
 import { useGetWidgetAnalyticsQuery } from '@/store/api';
 

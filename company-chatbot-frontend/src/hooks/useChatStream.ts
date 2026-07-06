@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL } from '@/config/env';
 import { getAuthToken } from '@/lib/auth/token';
+import { consumeSseStream } from '@/lib/sse';
 import type { ChatMessage, ChatStreamEvent } from '@/types';
 
 type StreamCallbacks = {
@@ -19,6 +20,15 @@ export function useChatStream() {
     abortRef.current?.abort();
     abortRef.current = null;
     setIsStreaming(false);
+  }, []);
+
+  // Cleanup: if the component using this hook unmounts mid-stream, abort the
+  // in-flight fetch so the reader loop stops and we don't setState after unmount.
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
   }, []);
 
   const sendMessage = useCallback(
@@ -49,27 +59,11 @@ export function useChatStream() {
           throw new Error('No response stream');
         }
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split('\n\n');
-          buffer = parts.pop() ?? '';
-
-          for (const part of parts) {
-            const line = part.trim();
-            if (!line.startsWith('data: ')) continue;
-            const event = JSON.parse(line.slice(6)) as ChatStreamEvent;
-            if (event.type === 'token') callbacks.onToken(event.content);
-            if (event.type === 'done') callbacks.onDone(event);
-            if (event.type === 'error') callbacks.onError(event.message);
-          }
-        }
+        await consumeSseStream<ChatStreamEvent>(response.body, (event) => {
+          if (event.type === 'token') callbacks.onToken(event.content);
+          if (event.type === 'done') callbacks.onDone(event);
+          if (event.type === 'error') callbacks.onError(event.message);
+        });
       } catch (error) {
         if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : 'Unable to send message';

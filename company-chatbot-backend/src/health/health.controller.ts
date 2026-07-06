@@ -1,13 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
+import { Connection, ConnectionStates } from 'mongoose';
 import { OpenAiService } from '../openai/openai.service';
 
 interface HealthResponse {
   status: 'ok';
   timestamp: string;
   services: {
-    database: 'connected' | 'disconnected' | 'unknown';
+    database: 'connected';
     vectorBackend: string;
   };
 }
@@ -22,13 +22,17 @@ export class HealthController {
 
   @Get()
   check(): HealthResponse {
-    // readyState 1 === connected.
-    const database = this.connection.readyState === 1 ? 'connected' : 'disconnected';
+    // readyState 1 === connected. Throw 503 (rather than 200 with a nested
+    // "disconnected" field) so LB/k8s liveness probes correctly treat a DB-down
+    // instance as unhealthy.
+    if (this.connection.readyState !== ConnectionStates.connected) {
+      throw new ServiceUnavailableException('Database is unavailable');
+    }
     return {
       status: 'ok',
       timestamp: new Date().toISOString(),
       services: {
-        database,
+        database: 'connected',
         vectorBackend: this.openai.getVectorBackend(),
       },
     };

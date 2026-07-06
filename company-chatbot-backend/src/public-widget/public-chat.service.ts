@@ -2,12 +2,21 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { HydratedDocument, Model } from 'mongoose';
-import { MESSAGE_MODEL, type MessageDocument } from '../database/schemas/message.schema';
-import { THREAD_MODEL, type ThreadDocument } from '../database/schemas/thread.schema';
+import type { Env } from '../config/env.validation';
+import {
+  MESSAGE_MODEL,
+  type MessageDocument,
+} from '../database/schemas/message.schema';
+import {
+  THREAD_MODEL,
+  type ThreadDocument,
+} from '../database/schemas/thread.schema';
 import type { CompanyDocument } from '../database/schemas/company.schema';
 import { companyResourceFilter } from '../common/scope/company-scope.util';
 import { VectorStoreService } from '../openai/vector-store.service';
@@ -20,6 +29,8 @@ import type {
   PublicChatRequestInput,
 } from '../validation/chat.schema';
 
+const GENERIC_CHAT_ERROR_MESSAGE = 'Chat failed. Please try again.';
+
 interface PreparedPublicTurn {
   company: HydratedDocument<CompanyDocument>;
   thread: HydratedDocument<ThreadDocument>;
@@ -30,12 +41,17 @@ interface PreparedPublicTurn {
 
 @Injectable()
 export class PublicChatService {
+  private readonly logger = new Logger(PublicChatService.name);
+
   constructor(
-    @InjectModel(THREAD_MODEL) private readonly threadModel: Model<ThreadDocument>,
-    @InjectModel(MESSAGE_MODEL) private readonly messageModel: Model<MessageDocument>,
+    @InjectModel(THREAD_MODEL)
+    private readonly threadModel: Model<ThreadDocument>,
+    @InjectModel(MESSAGE_MODEL)
+    private readonly messageModel: Model<MessageDocument>,
     private readonly embed: EmbedService,
     private readonly vectorStore: VectorStoreService,
     private readonly stream: ChatStreamService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   // Returning-visitor history, scoped by embedKey + threadId + visitorId so a
@@ -45,7 +61,10 @@ export class PublicChatService {
     if (!company) {
       throw new NotFoundException('Widget not found');
     }
-    const filter = companyResourceFilter(company._id.toString(), input.threadId);
+    const filter = companyResourceFilter(
+      company._id.toString(),
+      input.threadId,
+    );
     if (!filter) {
       throw new BadRequestException('Invalid thread id');
     }
@@ -62,7 +81,9 @@ export class PublicChatService {
       .find({ companyId: company._id, threadId: thread._id })
       .sort({ createdAt: 1 })
       .limit(100);
-    return { messages: messages.map((m) => ({ role: m.role, content: m.content })) };
+    return {
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+    };
   }
 
   async prepare(input: PublicChatRequestInput): Promise<PreparedPublicTurn> {
@@ -81,7 +102,10 @@ export class PublicChatService {
     if (input.threadId) {
       const filter = companyResourceFilter(companyId, input.threadId);
       if (filter) {
-        thread = await this.threadModel.findOne({ ...filter, source: 'widget' });
+        thread = await this.threadModel.findOne({
+          ...filter,
+          source: 'widget',
+        });
       }
     }
     if (!thread) {
@@ -103,10 +127,13 @@ export class PublicChatService {
     thread.updatedAt = new Date();
     await thread.save();
 
+    // Fetch the most recent 50 turns, then reverse to chronological order —
+    // sorting ascending + limit would return the OLDEST 50 and lose recent context.
     const history = await this.messageModel
       .find({ companyId: company._id, threadId: thread._id })
-      .sort({ createdAt: 1 })
+      .sort({ createdAt: -1 })
       .limit(50);
+    history.reverse();
 
     const vectorStoreId = await this.vectorStore.ensureRealVectorStore(company);
 
@@ -119,7 +146,10 @@ export class PublicChatService {
     };
   }
 
-  async *generate(prepared: PreparedPublicTurn, signal: AbortSignal): AsyncGenerator<ChatStreamEvent> {
+  async *generate(
+    prepared: PreparedPublicTurn,
+    signal: AbortSignal,
+  ): AsyncGenerator<ChatStreamEvent> {
     const { company, thread, history, vectorStoreId } = prepared;
     let assistantText = '';
     let promptTokens = 0;
@@ -128,7 +158,8 @@ export class PublicChatService {
     try {
       for await (const chunk of this.stream.run(
         {
-          systemPrompt: company.botConfig?.systemPrompt ?? 'You are a helpful assistant.',
+          systemPrompt:
+            company.botConfig?.systemPrompt ?? 'You are a helpful assistant.',
           model: company.botConfig?.model ?? 'gpt-4.1-mini',
           temperature: company.botConfig?.temperature ?? 0.2,
           vectorStoreId,
@@ -147,7 +178,13 @@ export class PublicChatService {
       }
     } catch (error) {
       if (signal.aborted) return;
-      yield { type: 'error', message: error instanceof Error ? error.message : 'Chat failed' };
+      const detail = error instanceof Error ? error.message : 'Chat failed';
+      this.logger.error(`Public chat stream error: ${detail}`);
+      const message =
+        this.config.get('NODE_ENV', { infer: true }) === 'production'
+          ? GENERIC_CHAT_ERROR_MESSAGE
+          : detail;
+      yield { type: 'error', message };
       return;
     }
 

@@ -1,5 +1,3 @@
-'use client';
-
 import { useRef, useState } from 'react';
 import { Button, Modal } from '@/components/ui';
 import { MAX_DOCUMENT_SIZE_BYTES, validateDocumentFile } from '@/lib/documents/validation';

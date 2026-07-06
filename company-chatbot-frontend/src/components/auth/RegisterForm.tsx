@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button, Card, Input, Toast } from '@/components/ui';
 import { getApiErrorMessage } from '@/lib/get-api-error';
 import { useRegisterMutation } from '@/store/api';

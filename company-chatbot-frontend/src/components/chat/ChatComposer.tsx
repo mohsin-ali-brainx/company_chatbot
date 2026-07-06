@@ -1,6 +1,5 @@
-'use client';
-
-import { FormEvent, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button } from '@/components/ui';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/constants';
 import { cn } from '@/lib/utils';

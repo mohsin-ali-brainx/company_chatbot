@@ -3,11 +3,14 @@ import { z } from 'zod';
 // Single source of truth for process.env. ConfigModule runs `validate` at boot
 // so a misconfigured environment fails fast instead of at first request.
 export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
 
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+  TRUST_PROXY: z.string().optional(),
 
   // OpenAI key may be absent / sk-test* in dev — the app runs in a mocked mode then.
   OPENAI_API_KEY: z.string().optional(),
@@ -28,6 +31,16 @@ export const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+// Known placeholder/example secrets that must never reach production.
+const WEAK_JWT_SECRETS = new Set([
+  'change-me-in-production',
+  'change-me',
+  'changeme',
+  'secret',
+  'your-secret-key',
+]);
+const MIN_PRODUCTION_JWT_SECRET_LENGTH = 32;
+
 export function validateEnv(config: Record<string, unknown>): Env {
   const parsed = envSchema.safeParse(config);
   if (!parsed.success) {
@@ -36,5 +49,21 @@ export function validateEnv(config: Record<string, unknown>): Env {
       .join('; ');
     throw new Error(`Invalid environment configuration: ${message}`);
   }
-  return parsed.data;
+
+  const env = parsed.data;
+  if (env.NODE_ENV === 'production') {
+    const secret = env.JWT_SECRET.trim().toLowerCase();
+    if (WEAK_JWT_SECRETS.has(secret)) {
+      throw new Error(
+        'Invalid environment configuration: JWT_SECRET is a known placeholder value and must be replaced in production.',
+      );
+    }
+    if (env.JWT_SECRET.length < MIN_PRODUCTION_JWT_SECRET_LENGTH) {
+      throw new Error(
+        `Invalid environment configuration: JWT_SECRET must be at least ${MIN_PRODUCTION_JWT_SECRET_LENGTH} characters in production.`,
+      );
+    }
+  }
+
+  return env;
 }

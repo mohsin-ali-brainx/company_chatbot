@@ -1,8 +1,10 @@
 import { resolve } from 'node:path';
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { validateEnv, type Env } from './config/env.validation';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { DatabaseModule } from './database/database.module';
 import { OpenAiModule } from './openai/openai.module';
 import { RateLimitModule } from './ratelimit/rate-limit.module';
@@ -27,7 +29,10 @@ import { PublicWidgetModule } from './public-widget/public-widget.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => [
         {
-          rootPath: resolve(process.cwd(), config.get('WIDGET_ASSETS_DIR', { infer: true })),
+          rootPath: resolve(
+            process.cwd(),
+            config.get('WIDGET_ASSETS_DIR', { infer: true }),
+          ),
           serveRoot: '/widget-assets',
         },
       ],
@@ -44,6 +49,12 @@ import { PublicWidgetModule } from './public-widget/public-widget.module';
     AnalyticsModule,
     ChatModule,
     PublicWidgetModule,
+  ],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
   ],
 })
 export class AppModule {}

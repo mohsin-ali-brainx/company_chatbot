@@ -38,6 +38,7 @@ export function toCompanyConfigResponse(
     panelWidth: wc?.panelWidth ?? defaultWidgetConfig.panelWidth,
     panelHeight: wc?.panelHeight ?? defaultWidgetConfig.panelHeight,
     hideHeader: wc?.hideHeader ?? defaultWidgetConfig.hideHeader,
+    voiceEnabled: wc?.voiceEnabled ?? defaultWidgetConfig.voiceEnabled,
   };
 
   return {

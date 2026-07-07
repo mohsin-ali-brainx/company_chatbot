@@ -53,6 +53,7 @@ export class EmbedController {
       fontSize: wc?.fontSize ?? defaultWidgetConfig.fontSize,
       borderRadius: wc?.borderRadius ?? defaultWidgetConfig.borderRadius,
       hideHeader: wc?.hideHeader ?? defaultWidgetConfig.hideHeader,
+      voiceEnabled: wc?.voiceEnabled ?? defaultWidgetConfig.voiceEnabled,
     };
 
     // Escape "<" to prevent breaking out of the inline <script> with </script>.

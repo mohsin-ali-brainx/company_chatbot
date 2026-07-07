@@ -20,6 +20,7 @@ if (root && cfg) {
       fontSize={cfg.fontSize}
       borderRadius={cfg.borderRadius}
       hideHeader={cfg.hideHeader}
+      voiceEnabled={cfg.voiceEnabled}
     />,
   );
 }

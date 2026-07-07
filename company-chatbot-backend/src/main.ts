@@ -26,6 +26,10 @@ async function bootstrap() {
 
   // Security headers. CSP is left to the frontend's own policy for now (X1 in the
   // audit) — disabled here so it doesn't fight the SPA's/widget's own directives.
+  // Helmet's default Cross-Origin-Resource-Policy (`same-origin`) is overridden
+  // to `cross-origin` for the public widget surfaces only, in createCorsMiddleware
+  // below — a customer site's <script src="/widget.js">/<iframe src="/embed/:key">
+  // must load cross-origin; dashboard API routes keep the stricter default.
   app.use(helmet({ contentSecurityPolicy: false }));
 
   // AllExceptionsFilter is registered via APP_FILTER (app.module.ts) so it can

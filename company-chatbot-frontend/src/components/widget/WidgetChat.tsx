@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/constants';
 import { consumeSseStream } from '@/lib/sse';
 import type { ChatStreamEvent } from '@/types';
+import { CallView } from './CallView';
 
 type WidgetMessage = {
   id: string;
@@ -96,6 +97,7 @@ export function WidgetChat({
   borderRadius = 'rounded',
   hideHeader = false,
   previewMode = false,
+  voiceEnabled = false,
 }: {
   embedKey: string;
   botName: string;
@@ -108,12 +110,16 @@ export function WidgetChat({
   borderRadius?: WidgetBorderRadius;
   hideHeader?: boolean;
   previewMode?: boolean;
+  // Wired up to the call UI in a later phase; accepted now so config plumbing
+  // (Settings -> embed config -> boot config -> here) can land independently.
+  voiceEnabled?: boolean;
 }) {
   const [messages, setMessages] = useState<WidgetMessage[]>([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState('');
+  const [mode, setMode] = useState<'chat' | 'call'>('chat');
 
   const visitorIdRef = useRef<string>('');
   const threadIdRef = useRef<string | undefined>(undefined);
@@ -260,6 +266,12 @@ export function WidgetChat({
   );
 
   const initial = botName.charAt(0).toUpperCase() || 'A';
+  const canCall =
+    voiceEnabled &&
+    !previewMode &&
+    typeof window !== 'undefined' &&
+    typeof window.RTCPeerConnection !== 'undefined' &&
+    !!navigator.mediaDevices?.getUserMedia;
 
   return (
     <div
@@ -269,32 +281,67 @@ export function WidgetChat({
       {/* Header */}
       {!hideHeader ? (
         <header
-          className="flex items-center gap-3 px-4 py-3 text-white"
+          className="flex items-center justify-between gap-3 px-4 py-3 text-white"
           style={{ backgroundColor: primaryColor }}
         >
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={botName}
-              className="h-8 w-8 rounded-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 font-semibold">
-              {initial}
+          <div className="flex min-w-0 items-center gap-3">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={botName}
+                className="h-8 w-8 rounded-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 font-semibold">
+                {initial}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold leading-tight" style={{ fontSize: sizes.base }}>
+                {botName}
+              </p>
+              <p className="text-white/80 leading-tight" style={{ fontSize: sizes.small }}>
+                Online
+              </p>
             </div>
-          )}
-          <div className="min-w-0">
-            <p className="truncate font-semibold leading-tight" style={{ fontSize: sizes.base }}>
-              {botName}
-            </p>
-            <p className="text-white/80 leading-tight" style={{ fontSize: sizes.small }}>
-              Online
-            </p>
           </div>
+          {canCall ? (
+            <button
+              type="button"
+              onClick={() => setMode((current) => (current === 'chat' ? 'call' : 'chat'))}
+              aria-label={mode === 'chat' ? 'Start a voice call' : 'Back to chat'}
+              aria-pressed={mode === 'call'}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 hover:bg-white/30"
+            >
+              {mode === 'chat' ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2">
+                  <path
+                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ) : (
+                <span className="text-base leading-none">✕</span>
+              )}
+            </button>
+          ) : null}
         </header>
       ) : null}
 
+      {mode === 'call' ? (
+        <CallView
+          embedKey={embedKey}
+          visitorId={visitorIdRef.current}
+          primaryColor={primaryColor}
+          assistantBubbleStyle={tokens.assistantBubble}
+          radiusClassName={radius.bubble}
+          fontSizePx={sizes.base}
+          smallFontSizePx={sizes.small}
+        />
+      ) : (
+        <>
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4">
         <div className="flex flex-col gap-3">
@@ -397,6 +444,8 @@ export function WidgetChat({
           </button>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

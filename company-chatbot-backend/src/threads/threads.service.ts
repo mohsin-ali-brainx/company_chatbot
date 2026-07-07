@@ -18,10 +18,13 @@ export class ThreadsService {
   ) {}
 
   async list(companyId: string): Promise<ThreadsResponse> {
-    // Exclude widget conversations. $ne:'widget' (not ==='dashboard') so threads
-    // created before the `source` field existed still appear.
+    // Explicit allowlist (not $ne:'widget') so a future non-dashboard source
+    // doesn't silently leak into the operator inbox the way 'call' would have
+    // under the old $ne check — 'call' threads are intentionally included
+    // here, unlike 'widget' ones. `null` keeps pre-migration threads (created
+    // before `source` existed) visible, same as the old $ne check did.
     const threads = await this.threadModel
-      .find({ companyId, source: { $ne: 'widget' } })
+      .find({ companyId, source: { $in: ['dashboard', 'call', null] } })
       .sort({ updatedAt: -1 })
       .limit(100);
     return { threads: threads.map(toChatThread) };

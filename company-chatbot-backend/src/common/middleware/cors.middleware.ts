@@ -9,7 +9,11 @@ function isPublicPath(path: string): boolean {
   return (
     path.startsWith('/api/public/') ||
     path === '/widget.js' ||
-    path.startsWith('/embed/')
+    path.startsWith('/embed/') ||
+    // The built widget bundle (JS/CSS/fonts) — without this, cross-origin
+    // @font-face loads from widget.css silently fail on a real customer site
+    // (font loading is CORS-gated, unlike a plain <script src>).
+    path.startsWith('/widget-assets/')
   );
 }
 
@@ -46,6 +50,11 @@ export function createCorsMiddleware(
         res.setHeader('Access-Control-Allow-Origin', origin as string);
         res.setHeader('Vary', 'Origin');
       }
+      // Overrides Helmet's default `same-origin` CORP for these paths only —
+      // a customer site's <script src="/widget.js">, its <iframe src="/embed/:key">,
+      // and the bundle's own font/asset loads all need to succeed cross-origin.
+      // Dashboard API routes (the `else` branch) keep Helmet's stricter default.
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     } else if (origin && origin === spaOrigin) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');

@@ -42,6 +42,13 @@ export function buildLoaderScript(origin: string): string {
 
     var frame = document.createElement('iframe');
     frame.title = 'Chat widget';
+    // Permissions-Policy delegation for the voice-call feature: without this,
+    // getUserMedia() inside the iframe is silently blocked once embedded on a
+    // third-party (cross-origin) page. Harmless to set unconditionally when
+    // voice is disabled — this only grants permission, it doesn't trigger the
+    // mic prompt (only calling getUserMedia does, on the visitor clicking the
+    // call button in a voice-enabled widget).
+    frame.setAttribute('allow', 'microphone');
     frame.src = ORIGIN + '/embed/' + encodeURIComponent(embedKey);
     frame.style.cssText = [
       'position:fixed','bottom:88px',side + ':20px',

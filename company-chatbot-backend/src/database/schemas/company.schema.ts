@@ -57,6 +57,7 @@ export const companySchema = new Schema(
       panelWidth: { type: Number, default: defaultWidgetConfig.panelWidth },
       panelHeight: { type: Number, default: defaultWidgetConfig.panelHeight },
       hideHeader: { type: Boolean, default: defaultWidgetConfig.hideHeader },
+      voiceEnabled: { type: Boolean, default: defaultWidgetConfig.voiceEnabled },
     },
   },
   { timestamps: true },

@@ -21,6 +21,7 @@ interface WidgetBootConfig {
   fontSize: 'sm' | 'md' | 'lg';
   borderRadius: 'rounded' | 'square';
   hideHeader: boolean;
+  voiceEnabled: boolean;
 }
 
 interface Window {

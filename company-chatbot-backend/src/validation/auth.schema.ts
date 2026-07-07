@@ -58,6 +58,7 @@ export const widgetConfigSchema = z.object({
   panelWidth: z.number().int().min(300).max(480),
   panelHeight: z.number().int().min(400).max(720),
   hideHeader: z.boolean(),
+  voiceEnabled: z.boolean(),
 });
 
 export const companyConfigSchema = z.object({

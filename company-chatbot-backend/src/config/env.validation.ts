@@ -15,6 +15,9 @@ export const envSchema = z.object({
   // OpenAI key may be absent / sk-test* in dev — the app runs in a mocked mode then.
   OPENAI_API_KEY: z.string().optional(),
   VECTOR_BACKEND: z.string().default('openai'),
+  // Advisory only: the backend can't force-end an already-open WebRTC call
+  // (audio never reaches it), so this is enforced client-side by the widget.
+  REALTIME_CALL_MAX_DURATION_SECONDS: z.coerce.number().int().positive().default(600),
 
   // Origin of the deployed SPA (dashboard) — used for CORS + Socket.IO.
   SPA_ORIGIN: z.string().url().default('http://localhost:5173'),

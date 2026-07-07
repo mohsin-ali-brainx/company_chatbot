@@ -8,6 +8,7 @@ export function toChatThread(thread: ThreadDocument): ChatThread {
     id: thread._id.toString(),
     companyId: thread.companyId.toString(),
     title: thread.title,
+    source: (thread.source as ChatThread['source']) ?? 'dashboard',
     createdAt: thread.createdAt.toISOString(),
     updatedAt: thread.updatedAt.toISOString(),
   };

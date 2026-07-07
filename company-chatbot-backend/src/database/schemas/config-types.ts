@@ -39,4 +39,5 @@ export const defaultWidgetConfig: WidgetConfig = {
   panelWidth: 380,
   panelHeight: 560,
   hideHeader: false,
+  voiceEnabled: false,
 };

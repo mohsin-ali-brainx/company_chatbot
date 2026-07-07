@@ -66,15 +66,14 @@ export class IngestService {
       });
 
       for (let attempt = 0; attempt < 30; attempt += 1) {
-        const vectorStoreFile = await openai.vectorStores.files.retrieve(
-          vectorStoreId,
-          uploadedFile.id,
-        );
+        const vectorStoreFile = await openai.vectorStores.files.retrieve(uploadedFile.id, {
+          vector_store_id: vectorStoreId,
+        });
         if (vectorStoreFile.status === 'completed') {
           return { openaiFileId: uploadedFile.id, status: 'ready' };
         }
         if (vectorStoreFile.status === 'failed') {
-          await openai.files.del(uploadedFile.id).catch(() => undefined);
+          await openai.files.delete(uploadedFile.id).catch(() => undefined);
           return {
             openaiFileId: uploadedFile.id,
             status: 'failed',
@@ -104,7 +103,9 @@ export class IngestService {
       return;
     }
     const openai = this.openaiService.getClient();
-    await openai.vectorStores.files.del(vectorStoreId, openaiFileId).catch(() => undefined);
-    await openai.files.del(openaiFileId).catch(() => undefined);
+    await openai.vectorStores.files
+      .delete(openaiFileId, { vector_store_id: vectorStoreId })
+      .catch(() => undefined);
+    await openai.files.delete(openaiFileId).catch(() => undefined);
   }
 }

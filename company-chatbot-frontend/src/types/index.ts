@@ -47,6 +47,7 @@ export interface ChatThread {
   id: string;
   companyId: string;
   title: string;
+  source: 'dashboard' | 'widget' | 'call';
   createdAt: string;
   updatedAt: string;
 }

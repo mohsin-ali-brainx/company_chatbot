@@ -7,6 +7,8 @@ import { PublicChatService } from './public-chat.service';
 import { WidgetConfigController } from './widget-config.controller';
 import { WidgetLoaderController } from './widget-loader.controller';
 import { EmbedController } from './embed.controller';
+import { PublicRealtimeCallController } from './public-realtime-call.controller';
+import { PublicRealtimeCallService } from './public-realtime-call.service';
 
 @Module({
   imports: [DatabaseModule, EmbedModule, ChatModule],
@@ -15,7 +17,8 @@ import { EmbedController } from './embed.controller';
     WidgetConfigController,
     WidgetLoaderController,
     EmbedController,
+    PublicRealtimeCallController,
   ],
-  providers: [PublicChatService],
+  providers: [PublicChatService, PublicRealtimeCallService],
 })
 export class PublicWidgetModule {}

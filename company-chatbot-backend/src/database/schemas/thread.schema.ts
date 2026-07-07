@@ -14,14 +14,21 @@ export const threadSchema = new Schema(
     title: { type: String, required: true, trim: true, default: 'New chat' },
     // Which channel the thread originated from. Dashboard queries exclude 'widget'
     // so anonymous widget conversations stay out of the operator's thread list.
+    // 'call' threads (voice calls) are intentionally left visible in that list.
     source: {
       type: String,
-      enum: ['dashboard', 'widget'],
+      enum: ['dashboard', 'widget', 'call'],
       default: 'dashboard',
       index: true,
     },
-    // Anonymous visitor identifier (from widget localStorage); only set for widget threads.
+    // Anonymous visitor identifier (from widget localStorage); only set for widget/call threads.
     visitorId: { type: String },
+    // Set once a 'call' thread's voice session ends.
+    callDurationSeconds: { type: Number },
+    callEndReason: {
+      type: String,
+      enum: ['visitor-ended', 'bot-ended', 'error', 'max-duration'],
+    },
   },
   { timestamps: true },
 );

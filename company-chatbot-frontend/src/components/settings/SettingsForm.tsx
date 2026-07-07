@@ -36,6 +36,7 @@ const defaultFormState: UpdateCompanyConfigInput = {
     panelWidth: 380,
     panelHeight: 560,
     hideHeader: false,
+    voiceEnabled: false,
   },
 };
 
@@ -619,6 +620,25 @@ export function SettingsForm() {
             </span>
           </label>
 
+          <label className="flex items-center gap-3">
+            <input
+              type="checkbox"
+              checked={form.widgetConfig.voiceEnabled}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  widgetConfig: { ...current.widgetConfig, voiceEnabled: event.target.checked },
+                }))
+              }
+              className="h-4 w-4 accent-brand"
+            />
+            <span className="text-sm font-medium text-navy">Enable voice calls</span>
+            <span className="text-xs text-gray-500">
+              Lets visitors talk to the bot live instead of typing. Requires a configured
+              OpenAI API key.
+            </span>
+          </label>
+
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-navy">Live preview</label>
             <p className="text-xs text-gray-500">
@@ -647,6 +667,7 @@ export function SettingsForm() {
                 fontSize={form.widgetConfig.fontSize}
                 borderRadius={form.widgetConfig.borderRadius}
                 hideHeader={form.widgetConfig.hideHeader}
+                voiceEnabled={form.widgetConfig.voiceEnabled}
               />
             </div>
           </div>

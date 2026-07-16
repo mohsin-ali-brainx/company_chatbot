@@ -17,6 +17,15 @@ export class OpenAiService {
     this.apiKey = this.config.get('OPENAI_API_KEY', { infer: true });
     this.vectorBackend = this.config.get('VECTOR_BACKEND', { infer: true });
     this.devMode = !this.apiKey || this.apiKey === 'sk-test' || this.apiKey.startsWith('sk-test');
+
+    // Masked, not the secret itself — enough to confirm on a running process
+    // (e.g. via `pm2 logs`) exactly what key value it actually resolved,
+    // without leaking the key into logs.
+    const keyPreview = this.apiKey
+      ? `${this.apiKey.slice(0, 7)}...${this.apiKey.slice(-4)} (len ${this.apiKey.length})`
+      : '<empty>';
+    this.logger.log(`OPENAI_API_KEY resolved: ${keyPreview}, devMode=${this.devMode}`);
+
     if (this.devMode) {
       this.logger.warn('OpenAI running in DEV mode (missing/sk-test key) — responses are mocked.');
     }

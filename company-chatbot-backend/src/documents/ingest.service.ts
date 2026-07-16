@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { toFile } from 'openai';
 import { OpenAiService } from '../openai/openai.service';
 import type { ChunkingConfig } from '../database/schemas/config-types';
@@ -41,6 +41,8 @@ export interface IngestResult {
 // so we wrap it with OpenAI's toFile() to produce an Uploadable before files.create.
 @Injectable()
 export class IngestService {
+  private readonly logger = new Logger(IngestService.name);
+
   constructor(private readonly openaiService: OpenAiService) {}
 
   async ingest(params: {
@@ -51,8 +53,10 @@ export class IngestService {
     const { vectorStoreId, file, chunkingConfig } = params;
 
     if (this.openaiService.isDevKey()) {
+      this.logger.warn(`Serving MOCK ingest — isDevKey()=true (file=${file.filename})`);
       return { openaiFileId: `dev-file-${randomUUID()}`, status: 'ready' };
     }
+    this.logger.log(`Uploading to real OpenAI (file=${file.filename}, vectorStoreId=${vectorStoreId})`);
 
     const openai = this.openaiService.getClient();
 

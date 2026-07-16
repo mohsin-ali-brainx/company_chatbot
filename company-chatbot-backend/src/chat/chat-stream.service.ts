@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { OpenAiService } from '../openai/openai.service';
 import type { ChatRunConfig, ChatStreamChunk } from './chat.types';
 
@@ -11,6 +11,8 @@ function sleep(ms: number) {
 // an AbortSignal so a disconnected client stops OpenAI token consumption.
 @Injectable()
 export class ChatStreamService {
+  private readonly logger = new Logger(ChatStreamService.name);
+
   constructor(private readonly openaiService: OpenAiService) {}
 
   private async *mockStream(config: ChatRunConfig): AsyncGenerator<ChatStreamChunk> {
@@ -27,9 +29,13 @@ export class ChatStreamService {
 
   async *run(config: ChatRunConfig, signal?: AbortSignal): AsyncGenerator<ChatStreamChunk> {
     if (this.openaiService.isDevKey()) {
+      this.logger.warn(
+        `Serving MOCK chat response — isDevKey()=true (vectorStoreId=${config.vectorStoreId})`,
+      );
       yield* this.mockStream(config);
       return;
     }
+    this.logger.log(`Calling real OpenAI responses.create (model=${config.model})`);
 
     const openai = this.openaiService.getClient();
     const input = config.messages.map((m) => ({ role: m.role, content: m.content }));

@@ -138,6 +138,7 @@ export class PublicRealtimeCallService {
       // A WebRTC handshake can't be meaningfully faked the way the text-chat
       // mock stream is — the frontend must treat mock:true as an immediate
       // "unavailable in this environment" state, not attempt a connection.
+      this.logger.warn(`Returning MOCK call session — isDevKey()=true (company=${company.name})`);
       return {
         mock: true,
         clientSecret: '',
@@ -196,6 +197,7 @@ export class PublicRealtimeCallService {
     }
 
     if (this.openai.isDevKey()) {
+      this.logger.warn(`Returning MOCK search results — isDevKey()=true (company=${company.name})`);
       return { results: [] };
     }
 

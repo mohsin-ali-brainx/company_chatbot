@@ -9,3 +9,7 @@ dist
 .DS_Store
 coverage
 .turbo
+
+# Deployment secrets — never commit
+*.pem
+new-server.txt

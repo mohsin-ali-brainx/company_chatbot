@@ -5,15 +5,23 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!--
-      X1/F1: compensating control for the localStorage JWT model. Allows the
-      configured API/socket origin plus localhost dev origins (http/https/ws/wss,
-      any port) so VITE_API_URL / VITE_SOCKET_URL keep working across envs.
+      X1/F1: compensating control for the localStorage JWT model. connect-src
+      is built from %VITE_APP_ORIGIN% (bare host[:port], no scheme — see
+      .env.example), substituted at build time via Vite's HTML env replacement,
+      so the same index.html allows localhost in dev and the real deployed
+      host in production without editing this file per environment. Keep
+      VITE_APP_ORIGIN's host in sync with VITE_API_URL / VITE_SOCKET_URL.
       style-src allows 'unsafe-inline' because tenant primaryColor/theme values
-      are applied via inline styles (Settings preview, WidgetChat).
+      are applied via inline styles (Settings preview, WidgetChat). Google Fonts
+      is allowlisted for style-src-elem/font-src since the app loads DM Sans from
+      fonts.googleapis.com/fonts.gstatic.com.
+      frame-ancestors is a no-op here (meta tags can't set it per spec) — kept
+      only as a documentation stub; the real enforcement is the HTTP header set
+      by the backend for embed-related responses.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' http://localhost:* https://localhost:* ws://localhost:* wss://localhost:*; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http://%VITE_APP_ORIGIN% https://%VITE_APP_ORIGIN% ws://%VITE_APP_ORIGIN% wss://%VITE_APP_ORIGIN%; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
     />
     <title>Company Chatbot</title>
   </head>
